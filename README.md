@@ -13,6 +13,10 @@
 
 ## Install and update
 
+1.0.17 adds an explicit [Hub catalog storage choice](docs/HUB_CATALOG.md) during
+compatible MCP Hub upgrades. The fixed private binding is retained across later
+updates; existing configuration bytes and read-only YAML mounts are preserved.
+
 公開済み1.0.13では、カタログ管理を折りたたみ、通常画面には開いた後のジョブを表示します。過去の実行状況はアプリと作成期間で検索できます。画面を開く・再読み込みする際は、記録された配布元のカタログを確認します。[画面仕様](docs/WEB_UI.md)を参照してください。実機の自己更新確認と、利用者のブラウザーでの画面確認は別です。
 
 1.0.11 では、導入後の YuE2 出力先は、Generation のカードから変更できます。

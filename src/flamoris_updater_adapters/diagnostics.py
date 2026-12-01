@@ -304,6 +304,7 @@ def describe(app, root, unit_directory):
             environment_file=app.environment_file,
             mounts=[m.model_dump() for m in app.mounts],
             output_directories=app.output_directories,
+            hub_catalog_state=app.hub_catalog_state,
             output_mounts=[
                 dict(source=source, target="/data/music-output", read_only=False)
                 for source in app.output_directories.values()
