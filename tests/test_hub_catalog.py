@@ -209,3 +209,34 @@ def test_update_rejects_unscoped_settings_before_effects(managed, settings):
             ),
         )
     assert len(managed.calls) == before
+
+
+@pytest.mark.skipif(os.geteuid() != 0, reason="Protected directory checks run in root CI")
+@pytest.mark.parametrize("fault", ["symlink", "wrong_owner", "wrong_mode"])
+def test_unsafe_existing_storage_never_stops_the_current_hub(managed, fault):
+    e = managed
+    setup_hub(e)
+    folder = e.tmp / "apps" / HUB / "catalog-state"
+    target = e.tmp / "unrelated"
+    target.mkdir()
+    (target / "keep").write_text("preserve")
+    if fault == "symlink":
+        folder.symlink_to(target, target_is_directory=True)
+    else:
+        folder.mkdir(mode=0o700)
+        if fault == "wrong_mode":
+            os.chown(folder, 10001, 10001)
+            folder.chmod(0o755)
+    before = len(e.calls)
+    job = e.manager.start(
+        "update",
+        Start(
+            application_id=HUB, release="1.0.4", request_key="unsafe-state", settings={SETTING: "1"}
+        ),
+    )
+    e.manager.run_job(job["job_id"])
+    record = e.manager.journal.get("managed_job", job["job_id"])
+    assert record["phase"] == "recovery_required" and record["error"] == "unsafe_storage"
+    assert not any(c[1] == "stop" for c in e.calls[before:])
+    assert e.containers[HUB]["State"]["Running"]
+    assert (target / "keep").read_text() == "preserve"

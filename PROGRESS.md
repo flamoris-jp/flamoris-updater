@@ -11,7 +11,7 @@
 - Prepare immutable 1.0.17 with self-update predecessors through 1.0.16. Core and
   independently pinned supervisor are unchanged. Publication/live acceptance are
   separate from source validation and will be reported from actual receipts.
-- Local validation: 349 passed, 180 skipped (root/Docker/PostgreSQL cases
+- Local validation: 349 passed, 183 skipped (root/Docker/PostgreSQL cases
   run in CI), plus lint/format, docs, schema export, sdist and wheel builds.
 
 # Installation-support file transfers — 2026-11-12 (source / 1.0.16 candidate)
