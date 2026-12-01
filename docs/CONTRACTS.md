@@ -11,6 +11,7 @@ Source models/exported schemas are authoritative. Historical backup/restore fiel
 | Installation-support file exchange | [Transfers](FILE_TRANSFERS.md), `transfers.TRANSFER_TOOLS`; fixed root, digests, bounded chunks and no execution |
 | Updater self-update, MCP continuity and logging limits | [Self-update](SELF_UPDATE.md), `self_update.SelfRelease` / `SelfStart` |
 | AI-readable effect/layout evidence and manual recovery | [Diagnostics](DIAGNOSTICS.md), `diagnostics.LogPage` / `LayoutRequest` |
+| Verified pre-cutover closure | [Recovery](PRE_CUTOVER_RECOVERY.md), `pre_cutover.RecoveryCheck` / `RecoveryClose`; Docker updates only, no replay |
 | App-owned schema migrations | Core schema graph and standalone migration runner; no backup/restore prerequisite |
 | Advanced signed coordinator/Owner | Current source schemas; matching SDK/profiles are separate integration |
 | Source, CI and live boundary | [Progress](../PROGRESS.md), [roadmap](ROADMAP.md) |

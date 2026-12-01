@@ -3,7 +3,9 @@
 Implemented source: bootstrap-managed app install/update, initial setup checks,
 executable cleanup and supervised Updater self-update record structured evidence.
 This supports **AI preparing a recovery procedure after failure** and **AI
-documenting the recorded installation layout**. It does not execute recovery,
+documenting the recorded installation layout**. The bounded [pre-cutover closure](PRE_CUTOVER_RECOVERY.md) can verify and close
+a failed Docker update without replaying any installation effects. Other recovery
+still requires an independent administrator procedure. It does not
 restore data, change DB schemas, or replace Server Manager's live observations.
 Source/tests/CI do not mean publication or real-host acceptance.
 

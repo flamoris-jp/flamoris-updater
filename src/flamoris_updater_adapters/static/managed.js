@@ -147,6 +147,21 @@ async function showJob(identity) {
   $("job-summary").replaceChildren();
   element("p", job.job_id + " · " + (job.application_id || "アプリ未指定") + " · " + (actions[job.action] || job.action || "管理操作"), $("job-summary"));
   element("p", displayTime(job.created_at) + " · " + (labels[job.phase] || job.phase) + " · " + (job.step || ""), $("job-summary"));
+  if (job.action === "update" && job.phase === "recovery_required") {
+    const recovery = element("div", undefined, $("job-summary"));
+    button("切り替え前の安全確認", recovery, async () => {
+      const checked = await tool("updater_update_recovery_check", {application_id:job.application_id, job_id:job.job_id});
+      if (request !== detailRequest) return;
+      recovery.replaceChildren();
+      element("p", "旧版 " + checked.current_release + " の稼働と、切り替え未着手を確認しました。失敗の記録を残して、このジョブを終了できます。", recovery);
+      button("失敗したジョブを安全に終了", recovery, async () => {
+        await tool("updater_update_recovery_close", {application_id:job.application_id, job_id:job.job_id, verification_digest:checked.verification_digest});
+        showNotice("失敗したジョブを終了しました。旧版は稼働を続けています。原因を修正してから、新しいジョブで更新してください。");
+        await showJob(job.job_id);
+        await loadHistory();
+      });
+    }, "旧版と実行記録を確認中…");
+  }
   $("job-events").replaceChildren();
   $("more-events").hidden = true;
   $("job-detail").hidden = false;

@@ -19,6 +19,7 @@ ENTRYPOINTS = {
     "flamoris-updater-host": "flamoris_updater_adapters.host_api",
     "flamoris-updater-recovery": "flamoris_updater_adapters.recovery_cli",
     "flamoris-updater-docker-recovery": "flamoris_updater_adapters.docker_stage_recovery_cli",
+    "flamoris-updater-pre-cutover": "flamoris_updater_adapters.pre_cutover_cli",
     "flamoris-update-migration": "flamoris_update_migration.runner",
 }
 
