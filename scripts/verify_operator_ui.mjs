@@ -74,6 +74,12 @@ await context.route("https://updater.example.invalid/**", async route => {
   }
   if (name === "updater_managed_job_get") return json(jobs.find(j => j.job_id === input.job_id));
   if (name === "updater_managed_log_get") return json({items:[{time_ms:100000, operation:"fixture.verify", outcome:"verified", sequence:1}], next_after:null, has_more:false});
+  if (name === "updater_update_recovery_check") return json({phase:"verified_pre_cutover", current_release:"1.0.0", verification_digest:"sha256:" + "c".repeat(64)});
+  if (name === "updater_update_recovery_close") {
+    assert.equal(input.verification_digest, "sha256:" + "c".repeat(64));
+    jobs.find(j => j.job_id === input.job_id).phase = "failed_safe";
+    return json({phase:"failed_safe", applied:true});
+  }
   if (name === "updater_self_status") return json({supported:true, installation:{release:version, runtime}, releases:[{release:"1.0.9", compatible_from:["1.0.8"]}]});
   if (name === "updater_catalogs_list") return json({items:catalogs});
   if (name === "updater_catalog_remove") { catalogs = catalogs.filter(c => c.url !== input.url); return json({removed:true}); }
@@ -278,6 +284,27 @@ try {
       await page.screenshot({path:path.join(process.env.UI_SCREENSHOTS, "search-" + width + ".png"), fullPage:true});
     }
   }
+  const failedUpdate = {job_id:"job-" + "d".repeat(32), application_id:appID, release:"1.0.1", action:"update", phase:"recovery_required", step:"download", created_at:2000, sequence:++sequence};
+  jobs.push(failedUpdate);
+  await page.goto("https://updater.example.invalid/jobs?job=" + failedUpdate.job_id);
+  const checkRecovery = page.getByRole("button", {name:"切り替え前の安全確認", exact:true});
+  await checkRecovery.waitFor();
+  assert.equal(calls.filter(c => c.name === "updater_update_recovery_check").length, 0);
+  assert.equal(calls.filter(c => c.name === "updater_update_recovery_close").length, 0);
+  failure = {name:"updater_update_recovery_check", response:{status:409, json:{error:"recovery_required", message:"安全確認できません"}}};
+  await checkRecovery.click();
+  await page.getByText("安全確認できません", {exact:false}).waitFor();
+  assert.equal(await page.getByRole("button", {name:"失敗したジョブを安全に終了", exact:true}).count(), 0);
+  failure = null;
+  await checkRecovery.click();
+  const closeRecovery = page.getByRole("button", {name:"失敗したジョブを安全に終了", exact:true});
+  await closeRecovery.waitFor();
+  assert.equal(calls.filter(c => c.name === "updater_update_recovery_close").length, 0);
+  await closeRecovery.click();
+  await page.getByText("失敗したジョブを終了しました。", {exact:false}).waitFor();
+  assert.equal(failedUpdate.phase, "failed_safe");
+  assert.equal(calls.filter(c => c.name === "updater_update_recovery_close").length, 1);
+  assert.equal(await page.getByRole("button", {name:"切り替え前の安全確認", exact:true}).count(), 0);
   await page.getByRole("link", {name:"アプリの管理へ", exact:true}).click();
   await page.waitForFunction(() => document.getElementById("connection").textContent === "接続済み");
 

@@ -51,6 +51,7 @@ from .install import (
 )
 from .journal import Journal, durable_write, exclusive
 from .outputs import ConfigureOutputs
+from .pre_cutover import RecoveryCheck, RecoveryClose
 from .self_update import SELF, SelfRelease, SelfStart
 from .transfers import TRANSFER_TOOLS, Transfers
 
@@ -167,6 +168,16 @@ class CatalogSource(Model):
 
 MANAGED_TOOLS = {
     **TRANSFER_TOOLS,
+    "updater_update_recovery_check": (
+        RecoveryCheck,
+        "Verify a failed Docker update never reached cutover and its old runtime is healthy",
+        "read",
+    ),
+    "updater_update_recovery_close": (
+        RecoveryClose,
+        "Close a verified pre-cutover failure without replay, rollback or cleanup",
+        "execute",
+    ),
     "updater_outputs_configure": (
         ConfigureOutputs,
         "Configure known Generation media and shared-input directories across updates",
@@ -456,6 +467,10 @@ class Manager:
         if name not in MANAGED_TOOLS:
             raise UpdateError("invalid_input")
         args = decode(MANAGED_TOOLS[name][0], dumps(payload))
+        if name in {"updater_update_recovery_check", "updater_update_recovery_close"}:
+            from .pre_cutover import recover
+
+            return recover(self, args, close=name.endswith("_close"))
         if name == "updater_catalogs_list":
             from .catalog_ui import source_items
 

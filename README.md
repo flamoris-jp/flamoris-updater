@@ -13,6 +13,10 @@
 
 ## Install and update
 
+1.0.18 adds [verified pre-cutover closure](docs/PRE_CUTOVER_RECOVERY.md) for failed
+Docker updates, including a bounded offline command for older blocked installs.
+Unknown or post-cutover outcomes remain blocked; application effects are never replayed.
+
 1.0.17 adds an explicit [Hub catalog storage choice](docs/HUB_CATALOG.md) during
 compatible MCP Hub upgrades. The fixed private binding is retained across later
 updates; existing configuration bytes and read-only YAML mounts are preserved.

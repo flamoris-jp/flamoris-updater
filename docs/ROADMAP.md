@@ -11,6 +11,7 @@
 | Media directory configuration | Known YuE2 output binding, durable operator choice, runtime/idle checks, retained across updates | Real-host output configuration/publication acceptance |
 | Updater self-update | Indexed compatible bundle; independent supervisor replaces Web/manager and preserves control stores | Real systemd acceptance; pinned bootstrap supervisor maintenance |
 | Diagnostic logs | Durable app/self effect timelines, typed command failures and recorded layout via scoped read-only MCP; private offline mirrors | Real-host observations/AI-authored recovery procedure and manual recovery when Updater stops |
+| Pre-cutover closure | Read-only check and digest-bound terminal receipt for failed Docker updates, plus offline blocked-host command | Publication and real-host recovery acceptance; other recovery remains manual |
 | Old versions | Current plus one previous; post-success executable/cache cleanup and explicit previous deletion | Actual host capacity/ownership verification |
 | Data changes | Standalone app-owned migration runner; no backup/restore prerequisite | App-specific new schema handlers and matching Owner SDK when needed |
 | Releases | Exact candidate builds, portable catalog generator, CI/manual artifacts | Maintainer review/distribution/publication |

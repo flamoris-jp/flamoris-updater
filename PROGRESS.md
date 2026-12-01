@@ -1,3 +1,19 @@
+# Verified pre-cutover closure — 2026-12-01 (Issue #60 / 1.0.18)
+
+- Shared read-only check and digest-bound close for failed managed Docker updates.
+  Require complete contiguous bound evidence with no stop/switch/migration intent,
+  unchanged succeeded registration, and fresh healthy current-container inspection.
+  Recheck under the worker lock and atomically commit `failed_safe` plus a receipt.
+- Keep original error/step/failure, immutable requests, staged code, settings and
+  application data. No candidate rendering, replay, activation, rollback or cleanup.
+  Other blockers, native/install/self-update or unknown evidence remain refused.
+- Web exposes separate check/close actions; CLI/MCP/HTTP share the same manager.
+  A reviewed offline bundle command requires all three existing services inactive,
+  enabling older blocked installations to close before normal self-update.
+- Prepare immutable 1.0.18 with predecessors through 1.0.17 and include the offline
+  launcher in both indexed bundles. Core, pinned supervisor and journal versions
+  remain unchanged. Source/CI and real-host acceptance are separate.
+
 # One verified release publisher — 2026-12-01
 
 - Remove the legacy version-specific publisher, which raced CI for the same tag.

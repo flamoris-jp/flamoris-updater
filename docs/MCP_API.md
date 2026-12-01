@@ -1,6 +1,6 @@
 # Managed Web, MCP and command API
 
-Bootstrap mode exposes twenty-four typed tools through credential-free `/mcp` (Streamable HTTP) and `/api/v1/tools/{name}`. With `--base-path /updater`, these endpoints become `/updater/mcp` and
+Bootstrap mode exposes twenty-six typed tools through credential-free `/mcp` (Streamable HTTP) and `/api/v1/tools/{name}`. With `--base-path /updater`, these endpoints become `/updater/mcp` and
 `/updater/api/v1/tools/{name}`. Preserve the configured public path at the proxy;
 Host/Origin remain the pure public origin. Web/CLI/MCP call the same facade and root manager. CLI convenience commands construct the same requests; no caller-selected shell, execution source or server destination is accepted. Opaque installation-support bytes may be staged through the bounded transfer tools below.
 
@@ -25,6 +25,8 @@ Host/Origin remain the pure public origin. Web/CLI/MCP call the same facade and 
 | `updater_install_start` | `application_id`; start staged app for its own setup |
 | `updater_install_complete` | `application_id`; verify initial app health/runtime and complete record |
 | `updater_previous_delete` | `application_id`; delete retained previous executables without changing config/data |
+| `updater_update_recovery_check` | `application_id`, `job_id`; read-only proof of pre-cutover Docker failure and healthy retained runtime |
+| `updater_update_recovery_close` | Same IDs plus `verification_digest`; recheck and atomically close as `failed_safe`, retaining original failure and artifacts |
 | `updater_managed_job_get` | `job_id`; durable progress/result/retained candidate/blocker |
 | `updater_managed_history` | Optional `application_id` or `unassigned`, `created_from` inclusive / `created_to` exclusive (Unix seconds), `after_sequence`, `cursor`, `limit` 1–100 (default 100); newest-first page, `next_cursor`, and `active_self_update` |
 | `updater_history_begin` | Per-view `after_sequence` insertion-order boundary, server time and recorded application IDs |

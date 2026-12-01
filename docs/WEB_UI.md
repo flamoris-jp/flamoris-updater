@@ -91,3 +91,11 @@ Published recipes/snapshots are not rewritten for source discovery.
 
 This behavior ships in published 1.0.13. Managed runtime rollout is recorded
 in [progress](../PROGRESS.md); production browser acceptance remains separate.
+
+## Failed updates before cutover (1.0.18)
+
+Job details offer an explicit read-only recovery check for failed updates. A
+verified Docker update offers a separate close action using its check digest.
+The server repeats every check; changed, unknown or post-cutover outcomes remain
+blocked. Closure retains the failure, request binding and staged artifacts and
+shows `failed_safe`. See [pre-cutover recovery](PRE_CUTOVER_RECOVERY.md).
