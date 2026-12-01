@@ -1,3 +1,15 @@
+# One verified release publisher — 2026-12-01
+
+- Remove the legacy version-specific publisher, which raced CI for the same tag.
+  The CI publisher is the only release writer and remains behind all verification
+  jobs. Existing tags are left unchanged; a new release requires a version bump.
+  Non-404 release lookup failures still fail the job. The final tag check retains
+  its refusal to overwrite a release created during this run.
+- Derive 1.0 patch predecessors from the selected release, including 1.0.16 for
+  1.0.17. Published 1.0.17 remains immutable at the reviewed merge commit; its
+  separate publication succeeded and all verification jobs passed. The duplicate
+  CI publisher correctly refused the existing tag.
+
 # Managed Hub catalog activation — 2026-12-01 (Issue #57 / 1.0.17)
 
 - Supports explicit Hub-only `HUB_CATALOG_UPDATES=1/0` on compatible version
