@@ -53,7 +53,10 @@ def main(argv=None):
                     raise UpdateError(
                         "busy", "All three installed Updater services must be inactive"
                     )
-        cfg = decode(BootstrapConfig, protected_read(args.setup, private=True))
+        # Bootstrap setup is intentionally readable by the unprivileged Web
+        # service (normally 0644). It must remain root-owned and non-writable
+        # by others; it is not one of the private credential files.
+        cfg = decode(BootstrapConfig, protected_read(args.setup, root_only=True))
         if not (Path(cfg.helper_state_directory) / "journal.sqlite").is_file():
             raise UpdateError("invalid_input", "Use the existing installed Updater journal")
         manager = Manager(cfg.helper_state_directory, cfg.root, self_configuration=cfg)
