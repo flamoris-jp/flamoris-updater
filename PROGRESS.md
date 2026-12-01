@@ -1,3 +1,16 @@
+# Offline recovery accepts bootstrap configuration — 2026-12-01 / 1.0.19
+
+- Correct the offline pre-cutover command to accept the root-owned, non-writable
+  bootstrap setup file, normally 0644 so the dedicated Web account can read it.
+  The previous private-file check incorrectly required 0600 before any recovery
+  verification. Keep no-follow, root ownership, regular-file, size and write-mode
+  checks; private credential files retain their existing checks.
+- Add complete offline check coverage for a real 0644 setup file and rejection
+  of a writable or symlinked setup. No installed setting, journal format, app
+  recovery rule, supervisor or authentication behavior changes.
+- Prepare immutable 1.0.19 with predecessors through 1.0.18. Source/CI and
+  publication/live recovery remain distinct acceptance evidence.
+
 # Verified pre-cutover closure — 2026-12-01 (Issue #60 / 1.0.18)
 
 - Shared read-only check and digest-bound close for failed managed Docker updates.

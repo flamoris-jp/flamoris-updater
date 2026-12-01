@@ -1,6 +1,7 @@
 # 切り替え前に失敗した更新ジョブを終了する
 
-1.0.18の実装です。公開・導入・実機確認は別の工程です。
+1.0.18で追加し、1.0.19で通常の0644 bootstrap設定ファイルの読み取りを修正しました。
+公開・導入・実機確認は別の工程です。
 対象は、既存のDockerアプリの更新が `download`、`verify_current`、
 `verify_migration_input`、`stage` のいずれかで失敗した場合です。
 
@@ -41,7 +42,7 @@ CLIでは `flamoris-updater call --url <導入済みURL> --tool <上記操作> -
 独立した管理者のコンソールまたはSSHで、新版配布物の専用コマンドを実行します。
 通常のUpdater MCPは、旧版に存在しない復旧機能を呼ぶことはできません。
 
-1. [配布物の取得・検証](DISTRIBUTION.md)に従い、対応CPUの1.0.18 Native
+1. [配布物の取得・検証](DISTRIBUTION.md)に従い、対応CPUの1.0.19 Native
    archiveとSHA256SUMSを取得します。ハッシュとbundleの索引を検証し、
    管理者所有の新しい展開先へ配置します。**bootstrapは実行しません。**
 2. Server Managerと既存の[配置・ログ](DIAGNOSTICS.md)で、対象ジョブ、
@@ -75,7 +76,7 @@ CLIでは `flamoris-updater call --url <導入済みURL> --tool <上記操作> -
    エラーの無視、別のキーでの同一更新再実行は行わないでください。
 6. `failed_safe` レシートを確認します。unitや設定は変更されていません。
    既存の3サービスを起動し、元のジョブが履歴に残り、旧版が稼働していることを
-   確認してから、通常の自己更新で1.0.18へ進みます。
+   確認してから、通常の自己更新で1.0.19へ進みます。
 
    ```bash
    sudo systemctl start flamoris-updater-manager.service flamoris-updater.service flamoris-updater-supervisor.service

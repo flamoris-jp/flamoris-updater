@@ -12,7 +12,7 @@ from test_managed import APP, install, recipe
 from test_managed import managed as managed
 
 from flamoris_update_core.errors import UpdateError
-from flamoris_update_core.wire import digest, dumps
+from flamoris_update_core.wire import digest, dumps, loads
 from flamoris_updater_adapters.diagnostics import Log, effect, recording
 from flamoris_updater_adapters.journal import Journal, exclusive
 from flamoris_updater_adapters.managed import MANAGED_TOOLS, Recipe, Start
@@ -417,3 +417,59 @@ def test_offline_command_requires_root_and_every_service_inactive(monkeypatch, s
     assert '"error"' in capsys.readouterr().err
     if state == "nonroot":
         assert not calls
+
+
+@pytest.mark.skipif(os.geteuid() != 0, reason="Real root-owned setup checks run in root CI")
+@pytest.mark.parametrize("mode", [0o644, 0o640, 0o600, 0o666, "symlink"])
+def test_offline_bootstrap_setup_matches_real_public_readable_contract(
+    failed, tmp_path, monkeypatch, capsys, mode
+):
+    from flamoris_updater_adapters import pre_cutover_cli as cli
+    from flamoris_updater_adapters.setup import BootstrapConfig
+
+    cfg = BootstrapConfig(
+        state_directory=str(tmp_path / "web"),
+        helper_state_directory=str(failed.manager.state),
+        root=str(tmp_path / "apps"),
+        socket_path=str(tmp_path / "ipc/manager.sock"),
+        service_uid=10001,
+        service_gid=10001,
+        public_origin="http://127.0.0.1:8764",
+    )
+    setup = tmp_path / "setup.json"
+    raw = dumps(cfg)
+    setup.write_bytes(raw)
+    setup.chmod(0o644 if mode == "symlink" else mode)
+    selected = setup
+    if mode == "symlink":
+        selected = tmp_path / "linked-setup.json"
+        selected.symlink_to(setup)
+    calls, managers = [], []
+
+    def command(argv):
+        calls.append(argv)
+        assert argv[:2] == ["/usr/bin/systemctl", "show"]
+        return b"loaded" if "--property=LoadState" in argv else b"inactive"
+
+    def factory(state, root, *, self_configuration):
+        assert state == cfg.helper_state_directory and root == cfg.root
+        assert self_configuration == cfg
+        managers.append(state)
+        return failed.manager
+
+    monkeypatch.setattr(cli, "run", command)
+    monkeypatch.setattr(cli, "Manager", factory)
+    arguments = ["--setup", str(selected), "--application", APP, "--job", JOB]
+    if mode in {0o666, "symlink"}:
+        with pytest.raises(SystemExit):
+            cli.main(arguments)
+        assert not managers
+        assert '"unsafe_storage"' in capsys.readouterr().err
+    else:
+        cli.main(arguments)
+        assert loads(capsys.readouterr().out.encode())["phase"] == "verified_pre_cutover"
+        assert managers
+    assert len(calls) == 6
+    assert setup.read_bytes() == raw
+    assert setup.stat().st_mode & 0o777 == (0o644 if mode == "symlink" else mode)
+    assert failed.manager.journal.get("managed_job", JOB)["phase"] == "recovery_required"

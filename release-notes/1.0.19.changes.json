@@ -1,0 +1,15 @@
+{
+  "format_version": 1,
+  "application_id": "flamoris-updater",
+  "release": "1.0.19",
+  "entries": [
+    {
+      "category": "fix",
+      "summary": "Allow the root-owned 0644 bootstrap setup file during offline pre-cutover recovery",
+      "affected": ["offline-recovery", "bootstrap-configuration"],
+      "breaking": false
+    }
+  ],
+  "restart_required": true,
+  "recovery_conditions": "Use the reviewed 1.0.19 offline command for an older blocked installation. Preserve the existing setup file permissions, journals and pinned supervisor. Stop all three Updater services before offline recovery; unknown or post-cutover failures remain blocked."
+}
