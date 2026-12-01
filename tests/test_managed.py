@@ -296,7 +296,7 @@ def managed(tmp_path, monkeypatch):
                         for i, a in enumerate(argv)
                         if a == "--mount"
                         and argv[i + 1].split(",dst=", 1)[1]
-                        in {"/data/music-output", "/data/comfyui-input"}
+                        in {"/data/music-output", "/data/comfyui-input", "/app/catalog-state"}
                     ]
                 ],
             }

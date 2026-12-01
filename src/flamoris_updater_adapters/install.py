@@ -193,6 +193,7 @@ class DockerApplication(Application):
     mounts: list[Mount] = Field(default_factory=list, max_length=64)
     output_directories: dict[Literal["yue2"], str] = Field(default_factory=dict, max_length=1)
     input_directories: dict[Literal["comfyui"], str] = Field(default_factory=dict, max_length=1)
+    hub_catalog_state: str = Field(default="", max_length=4096)
     hostname: Name | None = None
     drm_render_node: str = Field(
         default="", pattern=r"^(|/dev/dri/renderD[0-9]{3})$", max_length=64
@@ -203,6 +204,9 @@ class DockerApplication(Application):
 
     @model_validator(mode="after")
     def docker(self):
+        from .hub_catalog import validate as validate_hub_catalog
+
+        validate_hub_catalog(self)
         if self.output_directories:
             from .outputs import TARGET, directory_syntax, supported
 
@@ -605,10 +609,20 @@ class Installer:
                                         ):
                                             session = response.headers.get("mcp-session-id")
                                             if session:
-                                                client.delete(
-                                                    app.health_url,
-                                                    headers={**headers, "mcp-session-id": session},
-                                                )
+                                                from .hub_catalog import verify_tools
+
+                                                try:
+                                                    verify_tools(client, app, headers, session)
+                                                finally:
+                                                    client.delete(
+                                                        app.health_url,
+                                                        headers={
+                                                            **headers,
+                                                            "mcp-session-id": session,
+                                                        },
+                                                    )
+                                            elif app.hub_catalog_state:
+                                                raise UpdateError("outcome_unknown")
                                             return
                     else:
                         r = client.get(app.health_url)
@@ -931,6 +945,15 @@ class Installer:
 
     def _stage(self, app):
         if isinstance(app, DockerApplication):
+            if app.hub_catalog_state:
+                from .diagnostics import effect
+                from .hub_catalog import check_storage
+
+                effect(
+                    "hub.catalog_storage.prepare",
+                    lambda: check_storage(app, create=True),
+                    {"path": app.hub_catalog_state},
+                )
             loaded = self.command(
                 ["/usr/bin/docker", "load", "--input", app.image_archive.path], timeout=600
             )
@@ -1094,6 +1117,13 @@ class Installer:
                     argv += ["--mount", f"type=bind,src={source},dst={INPUT_TARGET}"]
                 argv += ["--env", INPUT_VARIABLE + "=" + INPUT_TARGET if source else INPUT_VARIABLE]
             if app.application_id == "flamoris-mcp-hub":
+                from .hub_catalog import TARGET, VARIABLE, check_storage, supported
+
+                if supported(app):
+                    check_storage(app)
+                    if app.hub_catalog_state:
+                        argv += ["--mount", f"type=bind,src={app.hub_catalog_state},dst={TARGET}"]
+                    argv += ["--env", VARIABLE + "=" + (TARGET if app.hub_catalog_state else "")]
                 env = environment(protected_read(app.environment_file, private=True))
                 port = env.get("FLAMORIS_MCP_HUB_PORT", "8765")
                 if not port.isdecimal() or not 1 <= int(port) <= 65535:
@@ -1157,6 +1187,9 @@ class Installer:
                 raise UpdateError("outcome_unknown")
             devices, groups = drm_binding(app.drm_render_node)
             host = observed.get("HostConfig", {})
+            from .hub_catalog import verify_runtime
+
+            verify_runtime(app, observed)
             if (
                 (host.get("Devices") or []) != devices
                 or (host.get("GroupAdd") or []) != groups

@@ -1,0 +1,19 @@
+{
+  "format_version": 1,
+  "application_id": "flamoris-updater",
+  "release": "1.0.17",
+  "entries": [
+    {
+      "category": "feature",
+      "summary": "Configure and retain the fixed MCP Hub catalog-state binding during compatible updates",
+      "affected": [
+        "managed-updates",
+        "hub-catalog-storage",
+        "runtime-verification"
+      ],
+      "breaking": false
+    }
+  ],
+  "restart_required": true,
+  "recovery_conditions": "Preserve the independent supervisor and existing control journals. Use Updater 1.0.17 or newer after extended application profiles are recorded. Inspect failed/unknown Jobs without replay; never delete retained Hub catalog snapshots."
+}

@@ -98,6 +98,8 @@ class Recipe(Model):
 
     @model_validator(mode="after")
     def identity(self):
+        if self.application.get("hub_catalog_state"):
+            raise ValueError("Hub catalog storage belongs to the operator, not release recipes")
         if self.application.get("output_directories") or self.application.get("input_directories"):
             raise ValueError("Media directories belong to the operator, not release recipes")
         if self.application_id == SELF or version(self.release) < version(
@@ -598,8 +600,17 @@ class Manager:
                 and (not installed or installed["phase"] != "succeeded")
             ):
                 raise UpdateError("already_installed" if action == "install" else "not_installed")
+            from .hub_catalog import HUB, SETTING
+
+            hub_choice = args.settings.get(SETTING) if action == "update" else None
+            valid_hub_choice = (
+                args.application_id == HUB
+                and set(args.settings) == {SETTING}
+                and hub_choice in {"0", "1"}
+                and version(args.release) >= version("1.0.4")
+            )
             if action == "update" and (
-                args.settings
+                (args.settings and not valid_hub_choice)
                 or version(args.release) <= version(installed["release"])
                 or installed["release"] not in recipe.compatible_from
             ):
@@ -688,6 +699,8 @@ class Manager:
                 "host": socket.gethostname(),
                 "platform": self.hardware(),
             }
+            if valid_hub_choice:
+                job["hub_catalog_updates"] = hub_choice == "1"
             self.journal.put("managed_recipe", identity, recipe.model_dump(), db)
             self.journal.put("managed_job", identity, job, db)
             self.journal.put("managed_request", key, {"binding": binding, "job_id": identity}, db)
@@ -997,6 +1010,7 @@ class Manager:
                             "components",
                             "output_directories",
                             "input_directories",
+                            "hub_catalog_state",
                         }
                         if app.model_dump(exclude=changed | {"files"}) != old.model_dump(
                             exclude=changed | {"files"}
@@ -1014,12 +1028,27 @@ class Manager:
                                     "database": old.database.model_dump() if old.database else None,
                                     "output_directories": old.output_directories,
                                     "input_directories": old.input_directories,
+                                    "hub_catalog_state": old.hub_catalog_state,
                                 }
                             ),
                         )
                         from .outputs import check_sources
 
                         check_sources(self, app)
+                        if "hub_catalog_updates" in job:
+                            from .hub_catalog import location
+
+                            app = decode(
+                                DockerApplication,
+                                dumps(
+                                    {
+                                        **app.model_dump(),
+                                        "hub_catalog_state": location(app.environment_file)
+                                        if job["hub_catalog_updates"]
+                                        else "",
+                                    }
+                                ),
+                            )
                     else:
                         if [u.name for u in app.units] != [
                             u.name for u in old.units
