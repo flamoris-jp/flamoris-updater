@@ -13,6 +13,8 @@
 
 ## Install and update
 
+1.0.20 adds [Generation LoRA configuration](docs/OUTPUT_DIRECTORIES.md). Existing deployments stay unchanged until an operator enables it.
+
 1.0.18 adds [verified pre-cutover closure](docs/PRE_CUTOVER_RECOVERY.md) for failed
 Docker updates, including a bounded offline command for older blocked installs.
 Unknown or post-cutover outcomes remain blocked; application effects are never replayed.

@@ -314,6 +314,57 @@ function renderApplication(app) {
       }, "受付中…");
     });
   }
+  if (installed?.phase === "succeeded" && app.application_id === "flamoris-generation-mcp" &&
+      installed.profile?.components?.["flamoris-generation-controller"] &&
+      !newer("2.5.0", installed.profile.components["flamoris-generation-controller"])) {
+    const previous = installed.profile.lora;
+    const panel = element("details", undefined, card);
+    panel.dataset.lora = JSON.stringify(previous || null);
+    const state = previous ? (previous.allow_register ? "登録可" : "一覧のみ") : "未接続";
+    element("summary", "学習済みLoRA · " + state, panel);
+    const form = element("form", undefined, panel);
+    const models = installed.profile.mounts?.find(m => m.target === "/data/models" && m.read_only);
+    element("p", models ? "登録先　" + models.source + "/loras" : "読み取り専用のモデル領域が必要です。", form).className = "hint";
+    function field(title, key, length) {
+      const label = element("label", title, form);
+      const input = element("input", undefined, label);
+      input.name = "lora_" + key;
+      input.maxLength = length;
+      input.value = previous?.[key] || "";
+      input.required = true;
+      return input;
+    }
+    const directory = field("学習出力フォルダ（読み取り専用）", "training_directory", 4096);
+    directory.placeholder = "flamoris-lora で終わる絶対パス";
+    const issuer = field("Hubの発行者（issuer）", "issuer", 128);
+    const subject = field("許可するクライアント（subject）", "subject", 128);
+    const permission = element("select", undefined, element("label", "利用範囲", form));
+    permission.name = "lora_permission";
+    element("option", "一覧のみ", permission).value = "list";
+    element("option", "一覧と共有モデルへの登録", permission).value = "register";
+    permission.value = previous?.allow_register ? "register" : "list";
+    element("small", "許可するクライアントは1件です。保存すると設定を置き換え、Generationを再起動します。署名用の秘密鍵は入力しないでください。", form).className = "hint";
+    const save = element("button", "LoRA設定を保存", form);
+    save.type = "submit";
+    function configure(button, binding) {
+      runAction(button, async () => {
+        const result = await tool("updater_lora_configure", {application_id:app.application_id, request_key:crypto.randomUUID(), binding});
+        showNotice("LoRA設定を受け付けました。ジョブ " + result.job_id);
+      }, "受付中…");
+    }
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const binding = {training_directory:directory.value, issuer:issuer.value, subject:subject.value, allow_register:permission.value === "register"};
+      if (previous?.subject === binding.subject && previous.issuer === binding.issuer && previous.training_directory === binding.training_directory) binding.recovered = previous.recovered;
+      configure(save, binding);
+    });
+    if (previous) {
+      const disconnect = element("button", "LoRAの接続を解除", panel);
+      disconnect.type = "button";
+      disconnect.addEventListener("click", () => configure(disconnect, null));
+      element("small", "解除しても原本と登録済みモデルは残ります。", panel).className = "hint";
+    }
+  }
   const choices = releaseChoices(app.releases, installed);
   if (!choices.length) {
     element("p", installed ? "現在利用できる互換更新はありません。" : "インストール可能なリリースがありません。", card);
@@ -390,20 +441,32 @@ async function refresh(releases = false) {
     if (snapshot !== appSnapshot) {
       const drafts = [...$("applications").querySelectorAll("article")].map(card => ({
         app:card.querySelector("h2").textContent,
-        release:card.querySelector("select")?.value,
+        release:card.querySelector("select[aria-label='導入するバージョン']")?.value,
+        lora:card.querySelector("[data-lora]")?.dataset.lora,
+        permission:card.querySelector("[name=lora_permission]")?.value,
+        open:card.querySelector("[data-lora]")?.open,
         values:Object.fromEntries([...card.querySelectorAll("input")].map(i => [i.name, i.value]))
       }));
       $("applications").replaceChildren();
       for (const app of apps.items) renderApplication(app);
       for (const card of $("applications").querySelectorAll("article")) {
         const draft = drafts.find(d => d.app === card.querySelector("h2").textContent);
-        const select = card.querySelector("select");
+        const select = card.querySelector("select[aria-label='導入するバージョン']");
         if (!draft) continue;
         if (select && [...select.options].some(o => o.value === draft.release)) {
           select.value = draft.release;
           select.dispatchEvent(new Event("change"));
         }
-        for (const input of card.querySelectorAll("input")) if (Object.hasOwn(draft.values, input.name)) input.value = draft.values[input.name];
+        const panel = card.querySelector("[data-lora]");
+        const unchanged = panel && panel.dataset.lora === draft.lora;
+        if (unchanged) {
+          panel.open = draft.open;
+          panel.querySelector("[name=lora_permission]").value = draft.permission;
+        }
+        for (const input of card.querySelectorAll("input")) {
+          if (panel?.contains(input) && !unchanged) continue;
+          if (Object.hasOwn(draft.values, input.name)) input.value = draft.values[input.name];
+        }
       }
       appSnapshot = snapshot;
     }

@@ -50,6 +50,7 @@ from .install import (
     run,
 )
 from .journal import Journal, durable_write, exclusive
+from .lora import ConfigureLora
 from .outputs import ConfigureOutputs
 from .pre_cutover import RecoveryCheck, RecoveryClose
 from .self_update import SELF, SelfRelease, SelfStart
@@ -99,6 +100,8 @@ class Recipe(Model):
 
     @model_validator(mode="after")
     def identity(self):
+        if self.application.get("lora") is not None:
+            raise ValueError("Only operators may configure LoRA storage and permissions")
         if self.application.get("hub_catalog_state"):
             raise ValueError("Hub catalog storage belongs to the operator, not release recipes")
         if self.application.get("output_directories") or self.application.get("input_directories"):
@@ -176,6 +179,11 @@ MANAGED_TOOLS = {
     "updater_update_recovery_close": (
         RecoveryClose,
         "Close a verified pre-cutover failure without replay, rollback or cleanup",
+        "execute",
+    ),
+    "updater_lora_configure": (
+        ConfigureLora,
+        "Replace the Generation LoRA binding and signed client permission, or disconnect with null",
         "execute",
     ),
     "updater_outputs_configure": (
@@ -564,7 +572,7 @@ class Manager:
             return record
         if name in {"updater_install", "updater_update"}:
             return self.start("install" if name.endswith("install") else "update", args)
-        if name == "updater_outputs_configure":
+        if name in {"updater_outputs_configure", "updater_lora_configure"}:
             from .outputs import admit
 
             return admit(self, args)
@@ -1025,6 +1033,7 @@ class Manager:
                             "components",
                             "output_directories",
                             "input_directories",
+                            "lora",
                             "hub_catalog_state",
                         }
                         if app.model_dump(exclude=changed | {"files"}) != old.model_dump(
@@ -1043,6 +1052,7 @@ class Manager:
                                     "database": old.database.model_dump() if old.database else None,
                                     "output_directories": old.output_directories,
                                     "input_directories": old.input_directories,
+                                    "lora": old.model_dump()["lora"],
                                     "hub_catalog_state": old.hub_catalog_state,
                                 }
                             ),
