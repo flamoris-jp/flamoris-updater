@@ -22,6 +22,7 @@ Host/Origin remain the pure public origin. Web/CLI/MCP call the same facade and 
 | `updater_install` | `application_id`, `release`, `request_key`, optional settings; durable install Job |
 | `updater_update` | Same identity/key, no changed settings; explicitly compatible update Job |
 | `updater_outputs_configure` | `application_id`, `request_key`, `directories.yue2`; existing media directory or empty to disable; [configuration Job](OUTPUT_DIRECTORIES.md) |
+| `updater_lora_configure` | Generation only. Replace one signed client and its bounded training and model mounts or disconnect with null. See [LoRA configuration](OUTPUT_DIRECTORIES.md). |
 | `updater_install_start` | `application_id`; start staged app for its own setup |
 | `updater_install_complete` | `application_id`; verify initial app health/runtime and complete record |
 | `updater_previous_delete` | `application_id`; delete retained previous executables without changing config/data |

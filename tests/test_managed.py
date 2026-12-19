@@ -285,8 +285,8 @@ def managed(tmp_path, monkeypatch):
                     {
                         "Type": "bind",
                         "Source": source,
-                        "Destination": destination,
-                        "RW": True,
+                        "Destination": destination.removesuffix(",readonly"),
+                        "RW": not destination.endswith(",readonly"),
                     }
                     for source, destination in [
                         (
@@ -296,7 +296,15 @@ def managed(tmp_path, monkeypatch):
                         for i, a in enumerate(argv)
                         if a == "--mount"
                         and argv[i + 1].split(",dst=", 1)[1]
-                        in {"/data/music-output", "/data/comfyui-input", "/app/catalog-state"}
+                        in {
+                            "/data/music-output",
+                            "/data/comfyui-input",
+                            "/app/catalog-state",
+                            "/data/models/loras",
+                            "/data/models/loras,readonly",
+                            "/data/training-output/flamoris-lora,readonly",
+                            "/data/models,readonly",
+                        }
                     ]
                 ],
             }

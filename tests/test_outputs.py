@@ -292,3 +292,60 @@ def test_shared_input_cannot_overlap_media_or_model_storage(managed, monkeypatch
             },
         )
     assert len(e.calls) == calls
+
+
+def test_lora_configuration_upgrade_disconnect(managed, monkeypatch):
+    from flamoris_updater_adapters.managed import Start
+
+    e = managed
+    root = e.tmp / "models"
+    (root / "loras").mkdir(parents=True)
+    training = e.tmp / "flamoris-lora"
+    training.mkdir()
+    for recipe in e.catalog["recipes"]:
+        recipe["application"]["mounts"].append(
+            {"source": str(root), "target": "/data/models", "read_only": True}
+        )
+    _, media, env = setup(e, monkeypatch, "2.5.0")
+    before = (
+        env.read_bytes()
+        + b"FLAMORIS_PROVENANCE_SECRET="
+        + b"x" * 32
+        + b"\nFLAMORIS_PROVENANCE_ISSUER=hub\n"
+    )
+    env.write_bytes(before)
+    monkeypatch.setattr("flamoris_updater_adapters.outputs.accessible_by_runtime", lambda *_: True)
+
+    def submit(key, binding):
+        return e.manager.invoke(
+            "updater_lora_configure", dict(application_id=APP, request_key=key, binding=binding)
+        )
+
+    def run(job):
+        e.manager.run_job(job["job_id"])
+        assert e.manager.journal.get("managed_job", job["job_id"])["phase"] == "succeeded"
+
+    ref = dict(application_id=APP, request_key="reference", directories={"comfyui": str(media)})
+    run(e.manager.invoke("updater_outputs_configure", ref))
+    choice = dict(
+        training_directory=str(training), issuer="hub", subject="client", allow_register=True
+    )
+    with pytest.raises(UpdateError):
+        submit("wrong", {**choice, "issuer": "other"})
+    job = submit("enable", choice)
+    assert submit("enable", choice)["job_id"] == job["job_id"]
+    run(job)
+    run(e.manager.start("update", Start(application_id=APP, release="1.1.0", request_key="next")))
+    current = e.manager.journal.get("managed_app", APP)["profile"]
+    assert current["input_directories"] == {"comfyui": str(media)}
+    assert current["lora"] == {**choice, "recovered": {}}
+    mounts = e.containers[APP]["Mounts"]
+    assert {m["Destination"]: m["RW"] for m in mounts} == {
+        "/data/models": False,
+        "/data/models/loras": True,
+        "/data/training-output/flamoris-lora": False,
+        "/data/comfyui-input": True,
+    }
+    run(submit("disable", None))
+    assert len(e.containers[APP]["Mounts"]) == 2
+    assert env.read_bytes() == before

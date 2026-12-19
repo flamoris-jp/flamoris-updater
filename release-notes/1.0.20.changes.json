@@ -1,0 +1,15 @@
+{
+  "format_version": 1,
+  "application_id": "flamoris-updater",
+  "release": "1.0.20",
+  "entries": [
+    {
+      "category": "feature",
+      "summary": "Configure and retain Generation LoRA mounts and a signed client permission",
+      "affected": ["operator-ui", "generation"],
+      "breaking": false
+    }
+  ],
+  "restart_required": true,
+  "recovery_conditions": "Keep current settings and journal. Check the configuration Job before any retry. Do not replay an uncertain switch."
+}

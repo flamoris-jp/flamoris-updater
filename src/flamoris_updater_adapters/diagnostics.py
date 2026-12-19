@@ -297,6 +297,12 @@ def describe(app, root, unit_directory):
         live_state=False,
     )
     if app.kind == "docker":
+        from .lora import bindings
+
+        if app.lora:
+            result["lora_mounts"] = [
+                dict(source=s, target=t, read_only=ro) for s, t, ro in bindings(app)
+            ]
         result.update(
             container=app.container_name,
             image_id=app.image_id,

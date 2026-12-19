@@ -66,7 +66,11 @@ def directory_syntax(value):
 
 def writable_by_runtime(source):
     """Ask the kernel about UID/GID 10001, including ACLs and parent traversal."""
-    for permission in ("-r", "-w", "-x"):
+    return accessible_by_runtime(source, ("-r", "-w", "-x"))
+
+
+def accessible_by_runtime(source, permissions):
+    for permission in permissions:
         try:
             result = subprocess.run(
                 [
@@ -93,7 +97,7 @@ def writable_by_runtime(source):
     return True
 
 
-def check_directory(source, protected):
+def check_directory(source, protected, *, read_only=False):
     directory_syntax(source)
     if not source:
         return
@@ -103,7 +107,12 @@ def check_directory(source, protected):
     try:
         if any(stat.S_ISLNK(parent.lstat().st_mode) for parent in [p, *p.parents]):
             raise UpdateError("unsafe_storage")
-        if not p.is_dir() or not writable_by_runtime(source):
+        allowed = (
+            accessible_by_runtime(source, ("-r", "-x"))
+            if read_only
+            else writable_by_runtime(source)
+        )
+        if not p.is_dir() or not allowed:
             raise UpdateError("unsafe_storage", "Runtime cannot use the existing media directory")
     except OSError:
         raise UpdateError("unsafe_storage", "Existing media directory unavailable") from None
@@ -139,10 +148,14 @@ def supported_inputs(app):
 
 
 def check_sources(manager, app):
-    protected = [manager.root, manager.state, *(m.source for m in app.mounts)]
+    from . import lora
+
+    protected = [manager.root, manager.state]
     if manager.self_configuration:
         protected.append(manager.self_configuration.state_directory)
     sources = [*app.output_directories.values(), *app.input_directories.values()]
+    lora.check(app, [*protected, *(s for s in sources if s)])
+    protected.extend(m.source for m in app.mounts)
     for index, source in enumerate(sources):
         others = [value for i, value in enumerate(sources) if i != index and value]
         check_directory(source, [*protected, *others])
@@ -193,7 +206,13 @@ def admit(manager, args):
         installed = manager.journal.get("managed_app", args.application_id, db)
         if not installed or installed["phase"] != "succeeded":
             raise UpdateError("not_installed")
-        app = candidate_profile(installed["profile"], args.directories)
+        from .lora import ConfigureLora
+
+        if isinstance(args, ConfigureLora):
+            profile = {**installed["profile"], "lora": args.model_dump()["binding"]}
+            app = candidate_profile(profile, {})
+        else:
+            app = candidate_profile(installed["profile"], args.directories)
         if not supported(app):
             raise UpdateError(
                 "invalid_profile", "This installed image has no supported output binding"

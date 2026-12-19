@@ -26,6 +26,7 @@ from flamoris_update_core.errors import UpdateError
 from flamoris_update_core.models import Digest, Model
 from flamoris_update_core.wire import decode, digest, dumps, loads, version
 
+from . import lora as lora_config
 from .config import protected_read
 from .journal import Journal, durable_write, exclusive
 
@@ -193,6 +194,7 @@ class DockerApplication(Application):
     mounts: list[Mount] = Field(default_factory=list, max_length=64)
     output_directories: dict[Literal["yue2"], str] = Field(default_factory=dict, max_length=1)
     input_directories: dict[Literal["comfyui"], str] = Field(default_factory=dict, max_length=1)
+    lora: lora_config.Binding | None = None
     hub_catalog_state: str = Field(default="", max_length=4096)
     hostname: Name | None = None
     drm_render_node: str = Field(
@@ -207,6 +209,7 @@ class DockerApplication(Application):
         from .hub_catalog import validate as validate_hub_catalog
 
         validate_hub_catalog(self)
+        lora_config.bindings(self)
         if self.output_directories:
             from .outputs import TARGET, directory_syntax, supported
 
@@ -1096,6 +1099,23 @@ class Installer:
                     f"type=bind,src={m.source},dst={m.target}"
                     + (",readonly" if m.read_only else ""),
                 ]
+            if app.lora:
+                lora_config.check(
+                    app,
+                    [
+                        self.cfg.state_directory,
+                        *(d.path for d in app.directories),
+                        *(
+                            p
+                            for p in (
+                                *app.input_directories.values(),
+                                *app.output_directories.values(),
+                            )
+                            if p
+                        ),
+                    ],
+                )
+                argv.extend(lora_config.arguments(app))
             if app.output_directories:
                 from .outputs import TARGET, VARIABLE, check_directory
 
@@ -1190,6 +1210,7 @@ class Installer:
             from .hub_catalog import verify_runtime
 
             verify_runtime(app, observed)
+            lora_config.verify(app, observed)
             if (
                 (host.get("Devices") or []) != devices
                 or (host.get("GroupAdd") or []) != groups

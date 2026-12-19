@@ -1,3 +1,7 @@
+# Generation LoRA bindings — 1.0.20
+
+Added opt-in configuration, idle checks, retained signed-client policy, bounded read-only training and dedicated catalog mounts. Covered by synthetic storage, runtime and UI tests. Release and live activation are separate.
+
 # Offline recovery accepts bootstrap configuration — 2026-12-01 / 1.0.19
 
 - Correct the offline pre-cutover command to accept the root-owned, non-writable

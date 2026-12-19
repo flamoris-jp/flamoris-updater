@@ -23,6 +23,7 @@ let failure = null;
 let hostname = "node-a";
 let phase = "awaiting_setup";
 let outputInstalled = false;
+let lora = null;
 let outputDirectory = "";
 let inputDirectory = "";
 let selfPhase = null;
@@ -56,7 +57,7 @@ await context.route("https://updater.example.invalid/**", async route => {
   if (name === "health") return json({hostname, version, runtime_root:runtime + "/site-packages"});
   if (name === "updater_apps_list") return json({root:"/srv/flamoris/apps", catalog_errors:[], items:[
     {application_id:appID, installation:{release:"1.0.0", phase}, releases:[]},
-    ...(outputInstalled ? [{application_id:"flamoris-generation-mcp", installation:{release:"1.0.4", phase:"succeeded", profile:{components:{"flamoris-generation-controller":"1.0.3"}, output_directories:{yue2:outputDirectory}, input_directories:{comfyui:inputDirectory}}}, releases:[]}] : []),
+    ...(outputInstalled ? [{application_id:"flamoris-generation-mcp", installation:{release:"1.0.4", phase:"succeeded", profile:{lora,mounts:[{source:"/srv/test/models",target:"/data/models",read_only:true}],components:{"flamoris-generation-controller":"2.5.0"}, output_directories:{yue2:outputDirectory}, input_directories:{comfyui:inputDirectory}}}, releases:[]}] : []),
     {application_id:generationID, installation:null, releases:["1.0.1", "1.0.3", "1.0.2"].map(release => ({release, compatible_from:[], settings:[{key:"CONTROLLER_TOKEN", label:"Controllerトークン", secret:true, default:"", required:false, generate:true}]}))}
   ]});
   if (name === "updater_history_begin") return json({after_sequence:sequence, applications:[appID, generationID, "flamoris-updater"]});
@@ -91,6 +92,10 @@ await context.route("https://updater.example.invalid/**", async route => {
     if (completeFails) return route.fulfill({status:409, json:{error:"health_failed", message:"テスト用ヘルス確認失敗"}});
     phase = "succeeded";
     return json({application_id:appID, phase});
+  }
+  if (name === "updater_lora_configure") {
+    lora = input.binding;
+    return json({job_id:"job-" + "d".repeat(32), phase:"accepted"});
   }
   if (name === "updater_outputs_configure") {
     if (Object.hasOwn(input.directories, "yue2")) outputDirectory = input.directories.yue2;
@@ -144,6 +149,18 @@ try {
   const inputCall = calls.find(c => c.name === "updater_outputs_configure" && Object.hasOwn(c.input.directories, "comfyui"));
   assert.deepEqual(inputCall.input.directories, {comfyui:"/srv/media/comfy-input"});
   assert.equal(outputDirectory, "/srv/media/music");
+  await page.getByText("学習済みLoRA · 未接続").click();
+  await page.locator("[name=lora_training_directory]").fill("/srv/test/flamoris-lora");
+  await page.locator("[name=lora_issuer]").fill("hub");
+  await page.locator("[name=lora_subject]").fill("client");
+  await page.locator("[name=lora_permission]").selectOption("register");
+  await page.getByRole("button", {name:"LoRA設定を保存"}).click();
+  await page.getByText("学習済みLoRA · 登録可").waitFor();
+  assert.deepEqual(lora,{training_directory:"/srv/test/flamoris-lora",issuer:"hub",subject:"client",allow_register:true});
+  await page.getByText("学習済みLoRA · 登録可").click();
+  await page.getByRole("button", {name:"LoRAの接続を解除"}).click();
+  await page.getByText("学習済みLoRA · 未接続").waitFor();
+  assert.equal(lora,null);
   outputInstalled = false;
   for (const prefix of ["", "/updater", "/tools/updater"]) {
     await page.goto("https://updater.example.invalid" + prefix + "/");
