@@ -319,6 +319,7 @@ function renderApplication(app) {
       !newer("2.5.0", installed.profile.components["flamoris-generation-controller"])) {
     const previous = installed.profile.lora;
     const panel = element("details", undefined, card);
+    panel.dataset.lora = JSON.stringify(previous || null);
     const state = previous ? (previous.allow_register ? "登録可" : "一覧のみ") : "未接続";
     element("summary", "学習済みLoRA · " + state, panel);
     const form = element("form", undefined, panel);
@@ -440,20 +441,32 @@ async function refresh(releases = false) {
     if (snapshot !== appSnapshot) {
       const drafts = [...$("applications").querySelectorAll("article")].map(card => ({
         app:card.querySelector("h2").textContent,
-        release:card.querySelector("select")?.value,
+        release:card.querySelector("select[aria-label='導入するバージョン']")?.value,
+        lora:card.querySelector("[data-lora]")?.dataset.lora,
+        permission:card.querySelector("[name=lora_permission]")?.value,
+        open:card.querySelector("[data-lora]")?.open,
         values:Object.fromEntries([...card.querySelectorAll("input")].map(i => [i.name, i.value]))
       }));
       $("applications").replaceChildren();
       for (const app of apps.items) renderApplication(app);
       for (const card of $("applications").querySelectorAll("article")) {
         const draft = drafts.find(d => d.app === card.querySelector("h2").textContent);
-        const select = card.querySelector("select");
+        const select = card.querySelector("select[aria-label='導入するバージョン']");
         if (!draft) continue;
         if (select && [...select.options].some(o => o.value === draft.release)) {
           select.value = draft.release;
           select.dispatchEvent(new Event("change"));
         }
-        for (const input of card.querySelectorAll("input")) if (Object.hasOwn(draft.values, input.name)) input.value = draft.values[input.name];
+        const panel = card.querySelector("[data-lora]");
+        const unchanged = panel && panel.dataset.lora === draft.lora;
+        if (unchanged) {
+          panel.open = draft.open;
+          panel.querySelector("[name=lora_permission]").value = draft.permission;
+        }
+        for (const input of card.querySelectorAll("input")) {
+          if (panel?.contains(input) && !unchanged) continue;
+          if (Object.hasOwn(draft.values, input.name)) input.value = draft.values[input.name];
+        }
       }
       appSnapshot = snapshot;
     }

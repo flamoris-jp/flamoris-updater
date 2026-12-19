@@ -161,6 +161,8 @@ try {
   await page.getByRole("button", {name:"LoRAの接続を解除"}).click();
   await page.getByText("学習済みLoRA · 未接続").waitFor();
   assert.equal(lora,null);
+  assert.equal(await page.locator("[name=lora_subject]").inputValue(),"");
+  assert.equal(await page.locator("[name=lora_permission]").inputValue(),"list");
   outputInstalled = false;
   for (const prefix of ["", "/updater", "/tools/updater"]) {
     await page.goto("https://updater.example.invalid" + prefix + "/");
