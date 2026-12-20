@@ -1,3 +1,10 @@
+# Generation Files connection — 1.0.21
+
+Issue #64 adds a private Files configuration for Generation MCP 2.7.0 and later.
+The managed configuration job retains existing LoRA and media settings and verifies
+the runtime environment. Tests use synthetic credentials. Publication, host rollout
+and authenticated Files import are separate checks.
+
 # Generation LoRA bindings — 1.0.20
 
 Added opt-in configuration, idle checks, retained signed-client policy, bounded read-only training and dedicated catalog mounts. Covered by synthetic storage, runtime and UI tests. Release and live activation are separate.

@@ -280,6 +280,12 @@ def managed(tmp_path, monkeypatch):
                         for i, a in enumerate(argv)
                         if a == "--env" and "=" in argv[i + 1]
                     ]
+                    + [
+                        line
+                        for i, a in enumerate(argv)
+                        if a == "--env-file" and Path(argv[i + 1]).name.startswith("files-job-")
+                        for line in Path(argv[i + 1]).read_text().splitlines()
+                    ]
                 },
                 "Mounts": [
                     {
@@ -431,6 +437,7 @@ def test_stage_recovery_retains_configuration_and_job_evidence(managed):
 )
 def test_stage_recovery_refuses_changed_or_later_state(managed, change):
     from flamoris_updater_adapters.docker_stage_recovery import recover
+
     from flamoris_updater_adapters.journal import Journal
 
     e = managed

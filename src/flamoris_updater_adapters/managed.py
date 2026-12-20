@@ -38,6 +38,7 @@ from .diagnostics import (
     save_layout,
 )
 from .diagnostics import effect as recorded_effect
+from .files_connection import ConfigureFiles
 from .history import History, begin_history, search_history
 from .install import (
     VERSIONS,
@@ -100,6 +101,8 @@ class Recipe(Model):
 
     @model_validator(mode="after")
     def identity(self):
+        if self.application.get("files_connection") is not None:
+            raise ValueError("Files connections belong to the operator")
         if self.application.get("lora") is not None:
             raise ValueError("Only operators may configure LoRA storage and permissions")
         if self.application.get("hub_catalog_state"):
@@ -179,6 +182,11 @@ MANAGED_TOOLS = {
     "updater_update_recovery_close": (
         RecoveryClose,
         "Close a verified pre-cutover failure without replay, rollback or cleanup",
+        "execute",
+    ),
+    "updater_files_configure": (
+        ConfigureFiles,
+        "Configure Generation Files import via the private operator form. Never paste a token in chat.",
         "execute",
     ),
     "updater_lora_configure": (
@@ -572,7 +580,11 @@ class Manager:
             return record
         if name in {"updater_install", "updater_update"}:
             return self.start("install" if name.endswith("install") else "update", args)
-        if name in {"updater_outputs_configure", "updater_lora_configure"}:
+        if name in {
+            "updater_outputs_configure",
+            "updater_lora_configure",
+            "updater_files_configure",
+        }:
             from .outputs import admit
 
             return admit(self, args)
@@ -1033,6 +1045,7 @@ class Manager:
                             "components",
                             "output_directories",
                             "input_directories",
+                            "files_connection",
                             "lora",
                             "hub_catalog_state",
                         }
@@ -1052,6 +1065,7 @@ class Manager:
                                     "database": old.database.model_dump() if old.database else None,
                                     "output_directories": old.output_directories,
                                     "input_directories": old.input_directories,
+                                    "files_connection": old.model_dump()["files_connection"],
                                     "lora": old.model_dump()["lora"],
                                     "hub_catalog_state": old.hub_catalog_state,
                                 }

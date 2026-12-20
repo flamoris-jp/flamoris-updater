@@ -1,6 +1,6 @@
 # Managed Web, MCP and command API
 
-Bootstrap mode exposes twenty-six typed tools through credential-free `/mcp` (Streamable HTTP) and `/api/v1/tools/{name}`. With `--base-path /updater`, these endpoints become `/updater/mcp` and
+Bootstrap mode exposes twenty-eight typed tools through credential-free `/mcp` (Streamable HTTP) and `/api/v1/tools/{name}`. With `--base-path /updater`, these endpoints become `/updater/mcp` and
 `/updater/api/v1/tools/{name}`. Preserve the configured public path at the proxy;
 Host/Origin remain the pure public origin. Web/CLI/MCP call the same facade and root manager. CLI convenience commands construct the same requests; no caller-selected shell, execution source or server destination is accepted. Opaque installation-support bytes may be staged through the bounded transfer tools below.
 
@@ -22,6 +22,7 @@ Host/Origin remain the pure public origin. Web/CLI/MCP call the same facade and 
 | `updater_install` | `application_id`, `release`, `request_key`, optional settings; durable install Job |
 | `updater_update` | Same identity/key, no changed settings; explicitly compatible update Job |
 | `updater_outputs_configure` | `application_id`, `request_key`, `directories.yue2`; existing media directory or empty to disable; [configuration Job](OUTPUT_DIRECTORIES.md) |
+| `updater_files_configure` | Generation MCP 2.7.0+. Replace one scoped Files connection or disconnect with null. Use the private operator form for the write-only service token. See [Files connection](OUTPUT_DIRECTORIES.md#files-connection). |
 | `updater_lora_configure` | Generation only. Replace one signed client and its bounded training and model mounts or disconnect with null. See [LoRA configuration](OUTPUT_DIRECTORIES.md). |
 | `updater_install_start` | `application_id`; start staged app for its own setup |
 | `updater_install_complete` | `application_id`; verify initial app health/runtime and complete record |
