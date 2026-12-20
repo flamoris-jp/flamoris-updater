@@ -349,3 +349,84 @@ def test_lora_configuration_upgrade_disconnect(managed, monkeypatch):
     run(submit("disable", None))
     assert len(e.containers[APP]["Mounts"]) == 2
     assert env.read_bytes() == before
+
+
+def test_files_connection_survives_upgrade_and_disconnect(managed, monkeypatch):
+    import json
+
+    from test_managed import recipe
+
+    from flamoris_updater_adapters.managed import Start
+
+    e = managed
+    for release in ("2.7.0", "2.7.1"):
+        item = recipe(release)
+        item["compatible_from"] = ["1.0.0", "2.7.0"]
+        e.catalog["recipes"].append(item)
+    _, _, env = setup(e, monkeypatch, "2.6.0")
+    before = (
+        env.read_bytes()
+        + b"FLAMORIS_PROVENANCE_SECRET="
+        + b"x" * 40
+        + b"\nFLAMORIS_PROVENANCE_ISSUER=hub\n"
+    )
+    env.write_bytes(before)
+    token = "synthetic-private-" + "t" * 36
+    binding = dict(
+        origin="https://files.example",
+        root_id="assets",
+        prefix="characters/example",
+        issuer="hub",
+        subject="demo",
+    )
+
+    def submit(key, config, credential=token):
+        args = dict(application_id=APP, request_key=key, binding=config)
+        if config:
+            args["token"] = credential
+        return e.manager.invoke("updater_files_configure", args)
+
+    def run(job):
+        e.manager.run_job(job["job_id"])
+        assert e.manager.journal.get("managed_job", job["job_id"])["phase"] == "succeeded"
+
+    def upgrade(release):
+        run(
+            e.manager.start(
+                "update", Start(application_id=APP, release=release, request_key=release)
+            )
+        )
+
+    with pytest.raises(UpdateError):
+        submit("old", binding)
+    upgrade("2.7.0")
+    with pytest.raises(UpdateError):
+        submit("wrong", binding | dict(issuer="other"))
+    e.fail["busy"] = True
+    with pytest.raises(UpdateError, match="Finish generation"):
+        submit("busy", binding)
+    e.fail["busy"] = False
+    first = submit("enable", binding)
+    assert submit("enable", binding)["job_id"] == first["job_id"]
+    with pytest.raises(UpdateError):
+        submit("enable", binding, token + "y")
+    run(first)
+    upgrade("2.7.1")
+    observed = e.containers[APP]["Config"]["Env"]
+    assert "FLAMORIS_FILES_TOKEN=" + token in observed
+    assert "FLAMORIS_FILES_ORIGIN=" + binding["origin"] in observed
+    grants = next(v.partition("=")[2] for v in observed if v.startswith("FLAMORIS_FILES_GRANTS="))
+    assert json.loads(grants) == [{k: v for k, v in binding.items() if k != "origin"}]
+    assert token not in repr(e.calls)
+    assert token not in repr(e.manager.invoke("updater_apps_list", {}))
+    assert token not in repr(
+        e.manager.invoke(
+            "updater_managed_log_get", dict(application_id=APP, job_id=first["job_id"])
+        )
+    )
+    assert token not in repr(e.manager.journal.get("managed_output_configuration", first["job_id"]))
+    run(submit("rotate", binding, token + "z"))
+    assert "FLAMORIS_FILES_TOKEN=" + token + "z" in e.containers[APP]["Config"]["Env"]
+    run(submit("disable", None))
+    assert not any(x.startswith("FLAMORIS_FILES_") for x in e.containers[APP]["Config"]["Env"])
+    assert env.read_bytes() == before

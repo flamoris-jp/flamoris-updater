@@ -148,7 +148,9 @@ def supported_inputs(app):
 
 
 def check_sources(manager, app):
-    from . import lora
+    from . import files_connection, lora
+
+    files_connection.check(app)
 
     protected = [manager.root, manager.state]
     if manager.self_configuration:
@@ -193,9 +195,15 @@ def idle(manager, app):
 
 
 def admit(manager, args):
+    from . import files_connection
     from .journal import exclusive
 
-    binding = digest(dumps({"action": "configure_outputs", "arguments": args.model_dump()}))
+    is_files = isinstance(args, files_connection.ConfigureFiles)
+    binding = (
+        args.request_digest()
+        if is_files
+        else digest(dumps({"action": "configure_outputs", "arguments": args.model_dump()}))
+    )
     key = digest(dumps({"application": args.application_id, "key": args.request_key}))
     with exclusive(manager.state / "manager.lock"), manager.journal.transaction() as db:
         previous = manager.journal.get("managed_request", key, db)
@@ -208,7 +216,15 @@ def admit(manager, args):
             raise UpdateError("not_installed")
         from .lora import ConfigureLora
 
-        if isinstance(args, ConfigureLora):
+        identity = "job-" + secrets.token_hex(16)
+        if is_files:
+            config = args.binding.model_dump() if args.binding else None
+            if config:
+                config["credential_id"] = identity
+            elif not installed["profile"].get("files_connection"):
+                raise UpdateError("invalid_profile", "No managed Files connection")
+            app = candidate_profile({**installed["profile"], "files_connection": config}, {})
+        elif isinstance(args, ConfigureLora):
             profile = {**installed["profile"], "lora": args.model_dump()["binding"]}
             app = candidate_profile(profile, {})
         else:
@@ -222,7 +238,10 @@ def admit(manager, args):
         ).fetchone():
             raise UpdateError("busy")
         check_sources(manager, app)
-        identity = "job-" + secrets.token_hex(16)
+        if is_files:
+            idle(manager, app)
+            if app.files_connection:
+                files_connection.save(manager.state, app.files_connection, args.token)
         job = dict(
             job_id=identity,
             application_id=args.application_id,
@@ -286,6 +305,10 @@ def run(manager, identity):
             manager.save_layout(identity, app, installer)
             effect("verify_current", lambda: installer._verify_running(old))
             effect("validate_output_directory", lambda: check_sources(manager, app))
+            if app.files_connection:
+                from .files_connection import read
+
+                read(manager.state, app.files_connection)
             effect("verify_idle", lambda: idle(manager, old))
             retained = manager._retained(old, identity)
             job["retained_candidate"] = retained

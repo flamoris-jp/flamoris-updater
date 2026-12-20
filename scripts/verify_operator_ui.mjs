@@ -23,7 +23,7 @@ let failure = null;
 let hostname = "node-a";
 let phase = "awaiting_setup";
 let outputInstalled = false;
-let lora = null;
+let lora = null, filesConnection = null;
 let outputDirectory = "";
 let inputDirectory = "";
 let selfPhase = null;
@@ -57,7 +57,7 @@ await context.route("https://updater.example.invalid/**", async route => {
   if (name === "health") return json({hostname, version, runtime_root:runtime + "/site-packages"});
   if (name === "updater_apps_list") return json({root:"/srv/flamoris/apps", catalog_errors:[], items:[
     {application_id:appID, installation:{release:"1.0.0", phase}, releases:[]},
-    ...(outputInstalled ? [{application_id:"flamoris-generation-mcp", installation:{release:"1.0.4", phase:"succeeded", profile:{lora,mounts:[{source:"/srv/test/models",target:"/data/models",read_only:true}],components:{"flamoris-generation-controller":"2.5.0"}, output_directories:{yue2:outputDirectory}, input_directories:{comfyui:inputDirectory}}}, releases:[]}] : []),
+    ...(outputInstalled ? [{application_id:"flamoris-generation-mcp", installation:{release:"2.7.0", phase:"succeeded", profile:{lora,files_connection:filesConnection,mounts:[{source:"/srv/test/models",target:"/data/models",read_only:true}],components:{"flamoris-generation-controller":"2.5.0"}, output_directories:{yue2:outputDirectory}, input_directories:{comfyui:inputDirectory}}}, releases:[]}] : []),
     {application_id:generationID, installation:null, releases:["1.0.1", "1.0.3", "1.0.2"].map(release => ({release, compatible_from:[], settings:[{key:"CONTROLLER_TOKEN", label:"Controllerトークン", secret:true, default:"", required:false, generate:true}]}))}
   ]});
   if (name === "updater_history_begin") return json({after_sequence:sequence, applications:[appID, generationID, "flamoris-updater"]});
@@ -92,6 +92,10 @@ await context.route("https://updater.example.invalid/**", async route => {
     if (completeFails) return route.fulfill({status:409, json:{error:"health_failed", message:"テスト用ヘルス確認失敗"}});
     phase = "succeeded";
     return json({application_id:appID, phase});
+  }
+  if (name === "updater_files_configure") {
+    filesConnection = input.binding;
+    return json({job_id:"job-" + "e".repeat(32), phase:"accepted"});
   }
   if (name === "updater_lora_configure") {
     lora = input.binding;
@@ -157,7 +161,29 @@ try {
   await page.getByRole("button", {name:"LoRA設定を保存"}).click();
   await page.getByText("学習済みLoRA · 登録可").waitFor();
   assert.deepEqual(lora,{training_directory:"/srv/test/flamoris-lora",issuer:"hub",subject:"client",allow_register:true});
-  await page.getByText("学習済みLoRA · 登録可").click();
+  await page.getByText("Filesから原画を取り込む · 未設定").click();
+  assert.equal(await page.locator("[name=files_issuer]").inputValue(),"hub");
+  assert.equal(await page.locator("[name=files_subject]").inputValue(),"client");
+  await page.locator("[name=files_origin]").fill("https://files.example.invalid/");
+  await page.locator("[name=files_root_id]").fill("assets");
+  await page.locator("[name=files_prefix]").fill("training/example");
+  const secret = page.locator("[name=files_token]");
+  assert.equal(await secret.getAttribute("type"),"password");
+  await secret.fill("x".repeat(40));
+  await page.getByRole("button",{name:"Files接続設定を保存"}).click();
+  await page.getByText("Filesから原画を取り込む · 設定済み").waitFor();
+  assert.deepEqual(filesConnection,{origin:"https://files.example.invalid",root_id:"assets",
+    prefix:"training/example",issuer:"hub",subject:"client"});
+  assert.equal(calls.find(c => c.name === "updater_files_configure").input.token,"x".repeat(40));
+  assert.equal(await secret.inputValue(),"");
+  await page.getByText("Filesから原画を取り込む · 設定済み").click();
+  await page.getByRole("button",{name:"Filesの接続を解除"}).click();
+  await page.getByText("Filesから原画を取り込む · 未設定").waitFor();
+  assert.equal(filesConnection,null);
+  assert.equal(lora.allow_register,true);
+  if (!await page.locator("[data-lora]").evaluate(panel => panel.open)) {
+    await page.getByText("学習済みLoRA · 登録可").click();
+  }
   await page.getByRole("button", {name:"LoRAの接続を解除"}).click();
   await page.getByText("学習済みLoRA · 未接続").waitFor();
   assert.equal(lora,null);

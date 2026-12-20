@@ -1,0 +1,18 @@
+{
+  "format_version": 1,
+  "application_id": "flamoris-updater",
+  "release": "1.0.21",
+  "entries": [
+    {
+      "category": "feature",
+      "summary": "Configure a private Files connection and signed folder grant for Generation MCP 2.7.0 or later",
+      "affected": [
+        "operator-ui",
+        "generation"
+      ],
+      "breaking": false
+    }
+  ],
+  "restart_required": true,
+  "recovery_conditions": "Keep current settings and journal. Check the configuration Job before any retry. Do not replay an uncertain switch."
+}

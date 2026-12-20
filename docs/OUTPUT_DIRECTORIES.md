@@ -103,3 +103,35 @@ binding の recovered に、別途保管したジョブ ID ごとの sha256、by
 最大16件指定できます。署名のないジョブには権限を付与しません。対象やパスを変更する際は
 証跡を再確認してください。保存後はジョブの状態を確認し、不明な結果を再送しないでください。
 Generation 側の loras.list、loras.register、models.get、実際の画像生成は別々に確認します。
+
+## Files connection
+
+Updater 1.0.21 以降の Generation MCP 2.7.0 以上のカードで「Filesから原画を取り込む」を開きます。
+バージョン判定には Generation MCP の配布版を使います。組み込み Controller 2.6.0 に対応します。
+
+1. 管理者だけが利用できる HTTPS またはローカルの管理画面で操作します。Updater には利用者認証がありません。
+2. Files の直接転送を有効にし、Generation から到達可能な HTTPS オリジンを確認します。
+   画面にはホストと必要なポートまでを指定します。パスや認証情報を含めないでください。
+3. 許可するルート ID と、その直下からの相対フォルダを分けて入力します。
+   例は `assets` と `training/example` です。配下の画像が共有の管理入力に入ることを確認してください。
+4. Hub の署名検証が有効な発行者とクライアントを指定します。既存の LoRA 設定は初期入力に使います。
+   Files の許可は別に保存され、LoRA の登録権限は変更しません。
+5. Files の専用トークンをパスワード欄に入力します。変更時も再入力が必要です。
+   トークンをチャット、コマンド引数、公開ログに貼らないでください。
+6. Generation が空いているときに「Files接続設定を保存」を押します。
+   実行中のジョブを確認し、完了まで新たな生成を控えてください。既存の手動設定と競合する場合は停止します。
+7. 設定ジョブはコンテナの環境変数とヘルスを検証します。接続先への認証や実データ取り込みは別工程です。
+   [直接取り込み仕様](https://github.com/flamoris-jp/flamoris-generation-mcp/blob/main/docs/LORA_TRAINING.md#direct-files-import-270)に従い、許可した画像の固定版で確認してください。
+
+`updater_files_configure` takes `application_id` (flamoris-generation-mcp),
+`request_key`, `binding` (origin, issuer, subject, root_id, prefix) and a write-only
+`token` of 32–512 visible ASCII characters. Use the operator form to submit secrets.
+Disconnect with a null binding and no token. A changed credential requires a new request key.
+A lost receipt must be reconciled in history before resubmission.
+
+The helper supplies FLAMORIS_FILES_ORIGIN, FLAMORIS_FILES_TOKEN and FLAMORIS_FILES_GRANTS
+via a private, versioned environment file. The base environment stays intact. Public profiles
+contain the binding and a receipt ID only. Docker administrators can read container environments.
+Compatible upgrades retain the selected configuration. Disconnect removes it from the
+active container. Private historical configuration and retired containers may still contain
+old credentials. Revoke obsolete tokens at Files. No original or imported image is removed.

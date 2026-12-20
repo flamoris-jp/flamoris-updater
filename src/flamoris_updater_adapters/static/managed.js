@@ -45,6 +45,7 @@ async function api(path, data) {
     response = await fetch(basePath + path, {
       method: data === undefined ? "GET" : "POST",
       credentials: "same-origin",
+      ...(path === "/api/v1/tools/updater_files_configure" ? {redirect:"error"} : {}),
       headers: data === undefined ? {} : {"Content-Type":"application/json"},
       body: data === undefined ? undefined : JSON.stringify(data)
     });
@@ -232,6 +233,69 @@ if (searchView) {
   });
   $("more-events").addEventListener("click", () => loadEvents().catch(showError));
 }
+function filesConnection(card, app, installed) {
+  if (app.application_id !== "flamoris-generation-mcp" || installed?.phase !== "succeeded" ||
+      !installed.release || newer("2.7.0", installed.release)) return;
+  const previous = installed.profile?.files_connection;
+  const signed = previous || installed.profile?.lora;
+  const panel = element("details", undefined, card);
+  panel.dataset.filesConnection = JSON.stringify([previous || null, signed?.issuer, signed?.subject]);
+  element("summary", "Filesから原画を取り込む · " + (previous ? "設定済み" : "未設定"), panel);
+  element("p", "許可したフォルダとその配下の画像を、署名済みのクライアントから取り込めます。保存・解除時にGenerationが再起動します。", panel).className = "hint";
+  if (!window.isSecureContext) {
+    element("p", "認証情報を保護するため、HTTPSまたはローカル接続で開いてください。", panel);
+    return;
+  }
+  const form = element("form", undefined, panel);
+  form.autocomplete = "off";
+  function field(title, key, length, placeholder, value = "") {
+    const input = element("input", undefined, element("label", title, form));
+    input.name = "files_" + key;
+    input.required = true;
+    input.maxLength = length;
+    input.placeholder = placeholder;
+    input.value = value;
+    input.spellcheck = false;
+    input.autocapitalize = "none";
+    return input;
+  }
+  const origin = field("Filesの接続先（HTTPS）", "origin", 270, "https://files.example.org", previous?.origin);
+  origin.type = "url";
+  const root = field("ルートID", "root_id", 48, "assets", previous?.root_id);
+  const prefix = field("許可するフォルダ（ルートからの相対パス）", "prefix", 1022, "training/example", previous?.prefix);
+  const issuer = field("Hubの発行者", "issuer", 128, "issuer", signed?.issuer);
+  const subject = field("許可するクライアント", "subject", 128, "subject", signed?.subject);
+  const token = field("Files専用トークン", "token", 512, "保存のたびに入力");
+  token.type = "password";
+  token.autocomplete = "new-password";
+  token.minLength = 32;
+  element("small", "接続先に対応するFilesのトークンを入力してください。保存後は表示しません。Hubの署名鍵は使用しません。", form).className = "hint";
+  const save = element("button", "Files接続設定を保存", form);
+  save.type = "submit";
+  function configure(button, binding) {
+    runAction(button, async () => {
+      const args = {application_id:app.application_id, request_key:crypto.randomUUID(), binding};
+      if (binding) args.token = token.value;
+      token.value = "";
+      const result = await tool("updater_files_configure", args);
+      showNotice("Files接続設定を受け付けました。ジョブ " + result.job_id);
+    }, "受付中…");
+  }
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    configure(save, {
+      origin:origin.value.trim().replace(/\/$/, ""), root_id:root.value.trim(),
+      prefix:prefix.value, issuer:issuer.value.trim(), subject:subject.value.trim()
+    });
+  });
+  if (previous) {
+    const remove = element("button", "Filesの接続を解除", panel);
+    remove.type = "button";
+    remove.addEventListener("click", () => configure(remove, null));
+    element("small", "解除しても原画と取り込み済みの入力は削除されません。", panel).className = "hint";
+  }
+}
+
 function renderApplication(app) {
   const card = element("article", undefined, $("applications"));
   card.className = "card";
@@ -365,6 +429,7 @@ function renderApplication(app) {
       element("small", "解除しても原本と登録済みモデルは残ります。", panel).className = "hint";
     }
   }
+  filesConnection(card, app, installed);
   const choices = releaseChoices(app.releases, installed);
   if (!choices.length) {
     element("p", installed ? "現在利用できる互換更新はありません。" : "インストール可能なリリースがありません。", card);
@@ -445,7 +510,9 @@ async function refresh(releases = false) {
         lora:card.querySelector("[data-lora]")?.dataset.lora,
         permission:card.querySelector("[name=lora_permission]")?.value,
         open:card.querySelector("[data-lora]")?.open,
-        values:Object.fromEntries([...card.querySelectorAll("input")].map(i => [i.name, i.value]))
+        files:card.querySelector("[data-files-connection]")?.dataset.filesConnection,
+        filesOpen:card.querySelector("[data-files-connection]")?.open,
+        values:Object.fromEntries([...card.querySelectorAll("input")].filter(i => i.name !== "files_token").map(i => [i.name, i.value]))
       }));
       $("applications").replaceChildren();
       for (const app of apps.items) renderApplication(app);
@@ -463,7 +530,11 @@ async function refresh(releases = false) {
           panel.open = draft.open;
           panel.querySelector("[name=lora_permission]").value = draft.permission;
         }
+        const files = card.querySelector("[data-files-connection]");
+        const sameFiles = files && files.dataset.filesConnection === draft.files;
+        if (sameFiles) files.open = draft.filesOpen;
         for (const input of card.querySelectorAll("input")) {
+          if (files?.contains(input) && !sameFiles) continue;
           if (panel?.contains(input) && !unchanged) continue;
           if (Object.hasOwn(draft.values, input.name)) input.value = draft.values[input.name];
         }

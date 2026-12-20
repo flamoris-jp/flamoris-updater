@@ -280,6 +280,12 @@ def managed(tmp_path, monkeypatch):
                         for i, a in enumerate(argv)
                         if a == "--env" and "=" in argv[i + 1]
                     ]
+                    + [
+                        line
+                        for i, a in enumerate(argv)
+                        if a == "--env-file" and Path(argv[i + 1]).name.startswith("files-job-")
+                        for line in Path(argv[i + 1]).read_text().splitlines()
+                    ]
                 },
                 "Mounts": [
                     {

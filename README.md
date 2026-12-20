@@ -13,6 +13,8 @@
 
 ## Install and update
 
+1.0.21 adds [Files connection settings](docs/OUTPUT_DIRECTORIES.md#files-connection) for Generation MCP 2.7.0 and later. Signed client and folder permissions are opt-in.
+
 1.0.20 adds [Generation LoRA configuration](docs/OUTPUT_DIRECTORIES.md). Existing deployments stay unchanged until an operator enables it.
 
 1.0.18 adds [verified pre-cutover closure](docs/PRE_CUTOVER_RECOVERY.md) for failed

@@ -26,6 +26,7 @@ from flamoris_update_core.errors import UpdateError
 from flamoris_update_core.models import Digest, Model
 from flamoris_update_core.wire import decode, digest, dumps, loads, version
 
+from . import files_connection as files_config
 from . import lora as lora_config
 from .config import protected_read
 from .journal import Journal, durable_write, exclusive
@@ -194,6 +195,7 @@ class DockerApplication(Application):
     mounts: list[Mount] = Field(default_factory=list, max_length=64)
     output_directories: dict[Literal["yue2"], str] = Field(default_factory=dict, max_length=1)
     input_directories: dict[Literal["comfyui"], str] = Field(default_factory=dict, max_length=1)
+    files_connection: files_config.Binding | None = None
     lora: lora_config.Binding | None = None
     hub_catalog_state: str = Field(default="", max_length=4096)
     hostname: Name | None = None
@@ -209,6 +211,7 @@ class DockerApplication(Application):
         from .hub_catalog import validate as validate_hub_catalog
 
         validate_hub_catalog(self)
+        files_config.validate(self)
         lora_config.bindings(self)
         if self.output_directories:
             from .outputs import TARGET, directory_syntax, supported
@@ -1084,6 +1087,7 @@ class Installer:
                 "--env-file",
                 app.environment_file,
             ]
+            argv.extend(files_config.arguments(Path(self.cfg.state_directory).parent, app))
             if app.hostname:
                 argv += ["--hostname", app.hostname]
             devices, groups = drm_binding(app.drm_render_node)
@@ -1211,6 +1215,7 @@ class Installer:
 
             verify_runtime(app, observed)
             lora_config.verify(app, observed)
+            files_config.verify(Path(self.cfg.state_directory).parent, app, observed)
             if (
                 (host.get("Devices") or []) != devices
                 or (host.get("GroupAdd") or []) != groups
